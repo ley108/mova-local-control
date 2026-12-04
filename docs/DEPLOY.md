@@ -102,7 +102,7 @@ REGION=cn                        # 你的账号区域
 MQTT_HOST=                       # 保持空
 ```
 
-完整配置项说明见 [DOCKER.md](DOCKER.md#配置项)。
+完整配置项说明见 [DOCKER.md](DOCKER.md#3-配置项)。
 
 ### 2.5 启动
 
