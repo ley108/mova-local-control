@@ -1,0 +1,162 @@
+# =============================================================================
+# MOVA P10 Pro Ultra · Home Assistant 包文件
+#
+# 实体已按你当前 HA 实例的真实 ID 填写（2026-11-21 实测）：
+#   vacuum          : vacuum.p10s_pro_ultra
+#   电量            : sensor.p10s_pro_ultra_battery_level
+#   故障            : sensor.p10s_pro_ultra_error  /  binary_sensor.p10_pro_ultra_problem
+#   当前房间        : sensor.p10s_pro_ultra_current_room
+#   地图            : camera.p10s_pro_ultra_map
+#   房间 segment id : 阳台1 客厅3 厨房4 次卧5 主卧6 卫浴间7
+#
+# 用法：放到 <config>/packages/mova.yaml，并在 configuration.yaml 里加
+#   homeassistant:
+#     packages: !include_dir_named packages
+# 然后 开发者工具 → YAML → 检查配置 → 重启
+# =============================================================================
+
+input_number:
+  mova_clean_repeats:
+    name: MOVA 每房间清扫次数
+    min: 1
+    max: 3
+    step: 1
+    initial: 1
+    icon: mdi:repeat
+    unit_of_measurement: 次
+
+template:
+  - sensor:
+      # 把 vacuum 的英文状态翻成中文，方便面板和通知直接用
+      - name: "MOVA 状态文案"
+        unique_id: mova_state_cn
+        icon: mdi:robot-vacuum
+        state: >-
+          {% set s = states('vacuum.p10s_pro_ultra') %}
+          {% set m = {
+            'cleaning': '清扫中', 'docked': '在充电座', 'returning': '回充中',
+            'paused': '已暂停', 'idle': '空闲', 'error': '故障',
+            'unavailable': '离线', 'unknown': '未知'
+          } %}
+          {{ m.get(s, s) }}
+
+      # 耗材体检：把几个剩余百分比合成一句话，低于 20% 就点名
+      - name: "MOVA 耗材体检"
+        unique_id: mova_consumable_check
+        icon: mdi:wrench-clock
+        state: >-
+          {% set items = [] %}
+          {% set sb = states('sensor.p10s_pro_ultra_side_brush_left') | int(100) %}
+          {% set mb = states('sensor.p10s_pro_ultra_main_brush_left') | int(100) %}
+          {% set fl = states('sensor.p10s_pro_ultra_filter_left') | int(100) %}
+          {% set ss = states('sensor.p10s_pro_ultra_sensor_dirty_left') | int(100) %}
+          {% if sb < 20 %}{% set items = items + ['边刷' ~ sb ~ '%'] %}{% endif %}
+          {% if mb < 20 %}{% set items = items + ['主刷' ~ mb ~ '%'] %}{% endif %}
+          {% if fl < 20 %}{% set items = items + ['滤网' ~ fl ~ '%'] %}{% endif %}
+          {% if ss < 20 %}{% set items = items + ['传感器' ~ ss ~ '%'] %}{% endif %}
+          {{ items | join('、') if items else '状态良好' }}
+
+      # 上次清扫完成时间，用来做"几天没扫了"的提醒
+      - name: "MOVA 距上次清扫天数"
+        unique_id: mova_days_since_clean
+        icon: mdi:calendar-clock
+        unit_of_measurement: 天
+        state: >-
+          {% set t = state_attr('sensor.p10s_pro_ultra_cleaning_history', 'timestamp')
+                     or states('sensor.p10s_pro_ultra_cleaning_history') %}
+          {% if t in ['unknown', 'unavailable', 'None', none] %}
+            {{ 99 }}
+          {% else %}
+            {{ ((as_timestamp(now()) - as_timestamp(t)) / 86400) | round(1) }}
+          {% endif %}
+
+script:
+  # 单房间清扫：面板按钮、语音、自动化都能调，只需传房间 ID
+  mova_clean_room:
+    alias: MOVA 清扫指定房间
+    icon: mdi:floor-plan
+    fields:
+      segment_id:
+        name: 房间 ID
+        description: 阳台1 / 客厅3 / 厨房4 / 次卧5 / 主卧6 / 卫浴间7
+        example: 6
+        required: true
+        selector:
+          number:
+            min: 1
+            max: 20
+            mode: box
+    sequence:
+      - service: dreame_vacuum.vacuum_clean_segment
+        target:
+          entity_id: vacuum.p10s_pro_ultra
+        data:
+          segments: "{{ [segment_id | int] }}"
+    mode: single
+
+  # 常用组合：先卧室后公共区
+  mova_clean_bedrooms:
+    alias: MOVA 清扫全部卧室
+    icon: mdi:bed
+    sequence:
+      - service: dreame_vacuum.vacuum_clean_segment
+        target:
+          entity_id: vacuum.p10s_pro_ultra
+        data:
+          segments: "[6, 5]"
+    mode: single
+
+automation:
+  # 只在维护项真的到期时才提醒，避免每天刷屏
+  - alias: "MOVA 耗材到期提醒"
+    id: mova_consumable_alert
+    trigger:
+      - platform: state
+        entity_id: sensor.mova_consumable_check
+        for: "00:10:00"
+    condition:
+      - condition: template
+        value_template: "{{ states('sensor.mova_consumable_check') != '状态良好' }}"
+    action:
+      - service: persistent_notification.create
+        data:
+          title: 扫地机耗材提醒
+          message: "{{ states('sensor.mova_consumable_check') }} 已接近更换线"
+    mode: single
+
+  - alias: "MOVA 故障弹窗"
+    id: mova_fault_alert
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.p10_pro_ultra_problem
+        to: "on"
+        for: "00:02:00"
+    action:
+      - service: persistent_notification.create
+        data:
+          title: 扫地机故障
+          message: >-
+            故障：{{ states('sensor.p10s_pro_ultra_error') }}
+            位置：{{ states('sensor.p10s_pro_ultra_current_room') }}
+    mode: single
+
+  - alias: "MOVA 工作日定时清扫"
+    id: mova_weekday_clean
+    description: 工作日 9 点，电量高于 30% 且在充电座上，开始全屋清扫
+    trigger:
+      - platform: time
+        at: "09:00:00"
+    condition:
+      - condition: time
+        weekday: [mon, tue, wed, thu, fri]
+      - condition: numeric_state
+        entity_id: sensor.p10s_pro_ultra_battery_level
+        above: 30
+      - condition: state
+        entity_id: vacuum.p10s_pro_ultra
+        state: "docked"
+    action:
+      - service: vacuum.start
+        target:
+          entity_id: vacuum.p10s_pro_ultra
+    mode: single

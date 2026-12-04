@@ -1,0 +1,23 @@
+{
+  "device_did": "YOUR_DEVICE_DID",
+  "device_uid": "",
+  "device_model": "dreame.vacuum.r9406",
+  "device_name": "P10 Pro Ultra",
+  "region": "cn",
+  "broker_port": 19974,
+  "api_port": 13267,
+  "web_port": 8099,
+  "upload_port": 8443,
+  "upload_http_port": 19980,
+  "upload_scheme": "http",
+  "lan_ip": "192.168.1.10",
+  "upload_host": "",
+  "device_ip": "192.168.1.20",
+  "mac": "AA:BB:CC:DD:EE:FF",
+  "mqtt_host": "192.168.1.10",
+  "mqtt_port": 1883,
+  "mqtt_username": "",
+  "mqtt_password": "",
+  "discovery_prefix": "homeassistant",
+  "log_level": "info"
+}

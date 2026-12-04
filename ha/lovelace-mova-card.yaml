@@ -1,0 +1,79 @@
+# =============================================================================
+# MOVA P10 Pro Ultra · 看板卡片
+#
+# 用法：编辑看板 → 添加卡片 → 手动（Manual）→ 把下面整段粘进去
+# 房间 ID 已按你的实际情况填好：主卧6 / 次卧5 / 客厅3 / 厨房4 / 阳台1 / 卫浴间7
+# 依赖：已创建 script.mova_clean_room（已通过 API 写入你的 HA）
+# =============================================================================
+type: vertical-stack
+cards:
+  - type: markdown
+    content: |
+      ### P10 Pro Ultra
+      {{ states('sensor.mova_state_cn') }} · 电量 {{ states('sensor.p10s_pro_ultra_battery_level') }}% · 当前 {{ states('sensor.p10s_pro_ultra_current_room') }}
+
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: button
+        name: 主卧
+        icon: mdi:bed-king-outline
+        tap_action:
+          action: call-service
+          service: script.mova_clean_room
+          data: { segment_id: 6 }
+      - type: button
+        name: 次卧
+        icon: mdi:bed-single-outline
+        tap_action:
+          action: call-service
+          service: script.mova_clean_room
+          data: { segment_id: 5 }
+      - type: button
+        name: 客厅
+        icon: mdi:sofa-outline
+        tap_action:
+          action: call-service
+          service: script.mova_clean_room
+          data: { segment_id: 3 }
+      - type: button
+        name: 厨房
+        icon: mdi:chef-hat
+        tap_action:
+          action: call-service
+          service: script.mova_clean_room
+          data: { segment_id: 4 }
+      - type: button
+        name: 阳台
+        icon: mdi:flower-outline
+        tap_action:
+          action: call-service
+          service: script.mova_clean_room
+          data: { segment_id: 1 }
+      - type: button
+        name: 卫浴间
+        icon: mdi:shower
+        tap_action:
+          action: call-service
+          service: script.mova_clean_room
+          data: { segment_id: 7 }
+
+  - type: entities
+    title: 全屋控制
+    entities:
+      - entity: vacuum.p10s_pro_ultra
+      - entity: sensor.p10s_pro_ultra_state
+      - entity: sensor.p10s_pro_ultra_battery_level
+      - entity: sensor.p10s_pro_ultra_current_room
+      - entity: sensor.p10s_pro_ultra_cleaning_time
+      - entity: sensor.p10s_pro_ultra_cleaned_area
+
+  - type: entities
+    title: 耗材
+    entities:
+      - entity: sensor.mova_consumable_check
+      - entity: sensor.p10s_pro_ultra_main_brush_left
+      - entity: sensor.p10s_pro_ultra_side_brush_left
+      - entity: sensor.p10s_pro_ultra_filter_left
+      - entity: sensor.p10s_pro_ultra_sensor_dirty_left

@@ -1,0 +1,46 @@
+name: mova-local-control
+
+services:
+  # ------------------------------------------------------------------
+  # 本地服务器：必需。冒充厂商云（MQTT / REST / 上传）+ 网页控制台
+  # 端口由固件写死，必须 host 网络，不能做端口映射
+  # ------------------------------------------------------------------
+  mova-server:
+    build:
+      context: ./server
+    image: mova-local-control-server:latest
+    container_name: mova-server
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      DATA_DIR: /data
+    volumes:
+      - ./data:/data
+      - ./server/certs:/app/certs:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ------------------------------------------------------------------
+  # MQTT Broker：仅在接入 Home Assistant 时需要
+  # 启动方式：docker compose --profile ha up -d
+  # ------------------------------------------------------------------
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: mova-mqtt
+    restart: unless-stopped
+    network_mode: host
+    profiles: ["ha"]
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/data:/mosquitto/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

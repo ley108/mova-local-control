@@ -1,0 +1,27 @@
+# 证书与私钥
+server/certs/*.pem
+server/certs/*.key
+!server/certs/README.md
+
+# 运行时数据与本地配置
+data/
+server/data/
+server/options.json
+mosquitto/data/
+.env
+*.db
+*.log
+
+# 构建产物
+android-app/app/build/
+android-app/build/
+android-app/.build/
+android-app/local.properties
+.gradle/
+*.iml
+.idea/
+
+# 系统
+.DS_Store
+__pycache__/
+*.pyc
